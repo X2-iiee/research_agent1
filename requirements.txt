@@ -1,4 +1,4 @@
 streamlit>=1.40.0
-crewai[gemini]>=1.15.0
+crewai[google-genai]>=1.15.0
 ddgs>=9.0.0
 python-dotenv>=1.0.1
