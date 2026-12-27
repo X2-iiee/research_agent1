@@ -68,6 +68,22 @@ st.markdown(
         font-weight: 600;
         margin-right: 0.4rem;
     }
+    /* Style the Research Topic text area & inputs for dark theme visibility */
+    .stTextArea textarea, .stTextInput input {
+        background-color: #1e293b !important;
+        color: #f8fafc !important;
+        border: 1px solid rgba(56, 189, 248, 0.45) !important;
+        border-radius: 10px !important;
+        caret-color: #38bdf8 !important;
+    }
+    .stTextArea textarea::placeholder, .stTextInput input::placeholder {
+        color: #94a3b8 !important;
+        opacity: 1 !important;
+    }
+    .stTextArea label, .stTextInput label {
+        color: #e2e8f0 !important;
+        font-weight: 600 !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
