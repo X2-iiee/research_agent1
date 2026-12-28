@@ -128,7 +128,6 @@ class DuckDuckGoSearchTool(BaseTool):
 # 3. GEMINI MODEL FALLBACK CONFIGURATION
 # -----------------------------------------------------------------------------
 FALLBACK_MODELS = [
-    "gemini/gemini-3.8-flash",       # Recommended default free-tier model
     "gemini/gemini-4-hydrogen",      # Free-tier Gemini 4 model
     "gemini/gemini-3.5-flash-lite",  # Fast lightweight free-tier backup
     "gemini/gemini-3.1-flash-lite",  # Extra lightweight backup
