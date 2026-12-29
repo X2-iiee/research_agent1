@@ -1,3 +1,4 @@
+
 import os
 import time
 import streamlit as st
@@ -7,10 +8,10 @@ from ddgs import DDGS
 from pydantic import BaseModel, Field
 
 # -----------------------------------------------------------------------------
-# 1. PAGE CONFIG & MODERN CUSTOM UI
+# 1. PAGE CONFIG & MODERN CUSTOM UI (WITH VISIBLE DARK-THEME TEXT BAR)
 # -----------------------------------------------------------------------------
 st.set_page_config(
-    page_title="Helium Research Studio",
+    page_title="AI Research Studio (Groq)",
     page_icon="🔬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -19,7 +20,6 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    /* Clean background & typography polish */
     .stApp {
         background: linear-gradient(180deg, #0b1020 0%, #0f172a 100%);
         color: #e2e8f0;
@@ -52,6 +52,22 @@ st.markdown(
         box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
         margin-top: 1rem;
     }
+    /* Fix for white / invisible Research Topic text area & inputs */
+    .stTextArea textarea, .stTextInput input {
+        background-color: #1e293b !important;
+        color: #f8fafc !important;
+        border: 1px solid rgba(56, 189, 248, 0.5) !important;
+        border-radius: 10px !important;
+        caret-color: #38bdf8 !important;
+    }
+    .stTextArea textarea::placeholder, .stTextInput input::placeholder {
+        color: #94a3b8 !important;
+        opacity: 1 !important;
+    }
+    .stTextArea label, .stTextInput label {
+        color: #e2e8f0 !important;
+        font-weight: 600 !important;
+    }
     .stButton > button {
         border-radius: 10px;
         font-weight: 600;
@@ -67,22 +83,6 @@ st.markdown(
         font-size: 0.8rem;
         font-weight: 600;
         margin-right: 0.4rem;
-    }
-    /* Style the Research Topic text area & inputs for dark theme visibility */
-    .stTextArea textarea, .stTextInput input {
-        background-color: #1e293b !important;
-        color: #f8fafc !important;
-        border: 1px solid rgba(56, 189, 248, 0.45) !important;
-        border-radius: 10px !important;
-        caret-color: #38bdf8 !important;
-    }
-    .stTextArea textarea::placeholder, .stTextInput input::placeholder {
-        color: #94a3b8 !important;
-        opacity: 1 !important;
-    }
-    .stTextArea label, .stTextInput label {
-        color: #e2e8f0 !important;
-        font-weight: 600 !important;
     }
     </style>
     """,
@@ -125,20 +125,20 @@ class DuckDuckGoSearchTool(BaseTool):
 
 
 # -----------------------------------------------------------------------------
-# 3. GEMINI MODEL FALLBACK CONFIGURATION
+# 3. CURRENT GROQ MODELS & AUTOMATIC FALLBACK (LATE 2026)
 # -----------------------------------------------------------------------------
 FALLBACK_MODELS = [
-    "gemini/gemini-4-hydrogen",      # Free-tier Gemini 4 model
-    "gemini/gemini-3.5-flash-lite",  # Fast lightweight free-tier backup
-    "gemini/gemini-3.1-flash-lite",  # Extra lightweight backup
+    "groq/openai/gpt-oss-120b",  # Primary: strong reasoning & report quality
+    "groq/qwen/qwen3.8-27b",     # Backup 1: current Qwen 3.8 27B
+    "groq/openai/gpt-oss-20b",   # Backup 2: fastest lightweight option
 ]
 
 
 def get_api_key() -> str:
-    """Reads GEMINI_API_KEY from Streamlit Secrets, environment, or sidebar."""
-    if "GEMINI_API_KEY" in st.secrets:
-        return st.secrets["GEMINI_API_KEY"]
-    return os.getenv("GEMINI_API_KEY", "")
+    """Reads GROQ_API_KEY from Streamlit Secrets, environment, or sidebar."""
+    if "GROQ_API_KEY" in st.secrets:
+        return st.secrets["GROQ_API_KEY"]
+    return os.getenv("GROQ_API_KEY", "")
 
 
 def is_rate_limit_or_capacity_error(err: Exception) -> bool:
@@ -149,7 +149,8 @@ def is_rate_limit_or_capacity_error(err: Exception) -> bool:
         "quota",
         "rate limit",
         "rate_limit",
-        "resource_exhausted",
+        "tokens per minute",
+        "requests per day",
         "overloaded",
         "503",
         "capacity",
@@ -164,7 +165,9 @@ def run_research_with_fallback(
     api_key: str,
     status_box,
 ) -> tuple[str, str]:
-    """Runs the single-agent CrewAI workflow with automatic Gemini fallback."""
+    """Runs the single-agent CrewAI workflow with automatic Groq fallback."""
+    # LiteLLM reads GROQ_API_KEY from the environment automatically
+    os.environ["GROQ_API_KEY"] = api_key
     search_tool = DuckDuckGoSearchTool()
     last_error = None
 
@@ -172,7 +175,6 @@ def run_research_with_fallback(
         try:
             status_box.write(f"🤖 Trying model **`{model_id}`**...")
 
-            # Leave temperature unset to use Gemini's recommended default
             llm = LLM(
                 model=model_id,
                 api_key=api_key,
@@ -246,7 +248,7 @@ def run_research_with_fallback(
             if is_rate_limit_or_capacity_error(e) and i < len(FALLBACK_MODELS) - 1:
                 next_model = FALLBACK_MODELS[i + 1]
                 status_box.warning(
-                    f"⚠️ `{model_id}` hit a free-tier limit or high traffic. "
+                    f"⚠️ `{model_id}` hit a rate limit or high traffic. "
                     f"Switching automatically to `{next_model}`..."
                 )
                 time.sleep(1.5)
@@ -254,7 +256,7 @@ def run_research_with_fallback(
             else:
                 raise e
 
-    raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
+    raise RuntimeError(f"All Groq models failed. Last error: {last_error}")
 
 
 # -----------------------------------------------------------------------------
@@ -265,14 +267,14 @@ with st.sidebar:
 
     existing_key = get_api_key()
     if existing_key:
-        st.success("✅ Gemini API Key loaded securely")
+        st.success("✅ Groq API Key loaded securely")
         api_key_input = existing_key
     else:
         api_key_input = st.text_input(
-            "Gemini API Key",
+            "Groq API Key",
             type="password",
-            placeholder="AIza...",
-            help="Get a free key from Google AI Studio (aistudio.google.com).",
+            placeholder="gsk_...",
+            help="Get a free API key from console.groq.com.",
         )
 
     st.divider()
@@ -284,13 +286,13 @@ with st.sidebar:
     )
 
     st.markdown("### 🔄 Model Fallback Order")
-    st.caption("Automatically switches if free limits are hit:")
+    st.caption("Automatically switches if rate limits are hit:")
     for idx, m in enumerate(FALLBACK_MODELS, 1):
         st.markdown(f"`{idx}. {m}`")
 
     st.divider()
     st.markdown(
-        "<small>Powered by **CrewAI** · **Gemini** · **DuckDuckGo (`ddgs`)**</small>",
+        "<small>Powered by **CrewAI** · **Groq** · **DuckDuckGo (`ddgs`)**</small>",
         unsafe_allow_html=True,
     )
 
@@ -301,14 +303,14 @@ with st.sidebar:
 st.markdown(
     """
     <div class="hero-card">
-        <div class="hero-title">Helium Research Studio</div>
+        <div class="hero-title">AI Research Studio</div>
         <p class="hero-subtitle">
             Enter any topic and your single CrewAI research agent will search the web for free
             and write a structured, source-backed report.
         </p>
         <div style="margin-top: 0.9rem;">
             <span class="pill">CrewAI Single Agent</span>
-            <span class="pill">Gemini Helium + Auto-Fallback</span>
+            <span class="pill">Groq GPT-OSS &amp; Qwen + Auto-Fallback</span>
             <span class="pill">Free DuckDuckGo Search</span>
         </div>
     </div>
@@ -316,7 +318,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Example topic chips for great UX
+# Example topic chips
 st.caption("Quick ideas:")
 cols = st.columns(3)
 examples = [
@@ -345,7 +347,7 @@ generate_btn = st.button("🚀 Generate Research Report", type="primary", use_co
 # -----------------------------------------------------------------------------
 if generate_btn:
     if not api_key_input:
-        st.error("Please enter your **Gemini API Key** in the sidebar (or set it in Streamlit Secrets).")
+        st.error("Please enter your **Groq API Key** in the sidebar (or set it in Streamlit Secrets).")
     elif not topic.strip():
         st.warning("Please enter a research topic first.")
     else:
